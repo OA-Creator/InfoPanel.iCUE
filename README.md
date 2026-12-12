@@ -70,6 +70,10 @@ Der Trendpfeil vergleicht den Mittelwert der letzten 10 Sekunden mit dem Mittelw
 
 Bei einem Protokoll-Intervall von 60 Sekunden sollte `MaxAlterSek` mindestens 180 sein.
 
+### Feste Plätze (`plaetze.txt`)
+
+Jeder iCUE-Sensor behält seinen Platz (`col1`, `col2` …), auch wenn in iCUE Sensoren dazukommen oder wegfallen. Die Reihenfolge steht in `plaetze.txt` im Plugin-Ordner. Seit 1.7.1 wird sie sicher geschrieben: erst als `plaetze.txt.neu`, dann ausgetauscht, die vorige Fassung bleibt als `plaetze.txt.alt`. Ist `plaetze.txt` beschädigt (z. B. nach einem harten Ausschalten), nimmt das Plugin automatisch die `.alt`.
+
 ## Beispiel-Layout (Barrowch FBLTHDA-04N V2, 1440 × 1440)
 
 Hintergrund: [`beispiel/hintergrund.gif`](beispiel/hintergrund.gif) (animiert, 720 × 720, in InfoPanel auf 1440 × 1440 gezogen)

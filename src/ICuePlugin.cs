@@ -170,8 +170,7 @@ public class ICuePlugin : BasePlugin
             _plaetzeGeladen = true;
             try
             {
-                if (File.Exists(PlaetzePfad))
-                    _plaetze.AddRange(File.ReadAllLines(PlaetzePfad, Encoding.UTF8).Where(z => z.Length > 0));
+                _plaetze.AddRange(ZeilenLesen(PlaetzePfad));
             }
             catch { }
         }
@@ -182,7 +181,50 @@ public class ICuePlugin : BasePlugin
                       .OrderBy(n => Einheit(n) == "°C" ? 0 : 1).ToList();
         if (neu.Count == 0) return;
         foreach (var n in neu) if (_plaetze.Count < MaxSpalten) _plaetze.Add(n);
-        try { File.WriteAllLines(PlaetzePfad, _plaetze, new UTF8Encoding(false)); } catch { }
+        SicherSchreiben(PlaetzePfad, _plaetze);
+    }
+
+    // ---------- sicheres Schreiben (12.12.2026) ----------
+    // Erst in "<datei>.neu" schreiben und bis auf die Platte durchschreiben, dann austauschen.
+    // Die vorige Fassung bleibt als "<datei>.alt" liegen. Wird der PC mitten im Schreiben
+    // ausgeschaltet, bleibt so immer eine heile Datei übrig (vorher: Nullbytes in plaetze.txt).
+    private static void SicherSchreiben(string pfad, IEnumerable<string> zeilen)
+    {
+        string neu = pfad + ".neu", alt = pfad + ".alt";
+        try
+        {
+            var bytes = new UTF8Encoding(false).GetBytes(string.Join("\r\n", zeilen) + "\r\n");
+            using (var fs = new FileStream(neu, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+            {
+                fs.Write(bytes, 0, bytes.Length);
+                fs.Flush(true);
+            }
+            if (File.Exists(pfad) && Heil(pfad)) File.Replace(neu, pfad, alt, true);
+            else { File.Copy(neu, pfad, true); File.Delete(neu); }
+        }
+        catch { }
+    }
+
+    // Datei ist heil, wenn sie lesbar ist und keine Nullbytes enthält
+    private static bool Heil(string pfad)
+    {
+        try { return Array.IndexOf(File.ReadAllBytes(pfad), (byte)0) < 0; }
+        catch { return false; }
+    }
+
+    // Zeilen lesen; ist die Datei beschädigt, die Sicherung "<datei>.alt" nehmen
+    private static List<string> ZeilenLesen(string pfad)
+    {
+        foreach (var p in new[] { pfad, pfad + ".alt" })
+        {
+            try
+            {
+                if (File.Exists(p) && Heil(p))
+                    return File.ReadAllLines(p, Encoding.UTF8).Where(z => z.Length > 0).ToList();
+            }
+            catch { }
+        }
+        return new();
     }
 
     private string? _avgDatei;
@@ -360,14 +402,13 @@ public class ICuePlugin : BasePlugin
 
     private List<string> CacheLesen()
     {
-        try { return File.Exists(_cachePfad) ? File.ReadAllLines(_cachePfad, Encoding.UTF8).Where(z => z.Length > 0).ToList() : new(); }
-        catch { return new(); }
+        return ZeilenLesen(_cachePfad);
     }
 
     private List<string>? _letzterCache;
     private void CacheSchreiben(List<string> namen)
     {
         if (_letzterCache != null && _letzterCache.SequenceEqual(namen)) return;
-        try { File.WriteAllLines(_cachePfad, namen, new UTF8Encoding(false)); _letzterCache = namen; } catch { }
+        SicherSchreiben(_cachePfad, namen); _letzterCache = namen;
     }
 }
